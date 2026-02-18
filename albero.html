@@ -1,0 +1,391 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>The Eternal Heart Tree</title>
+  <style>
+    body {
+      margin: 0;
+      height: 100vh;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      background: linear-gradient(#93c5fd, #ffedd5 80%, #fed7aa);
+      transition: background 2s ease-in-out;
+      overflow: hidden;
+      font-family: 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+    }
+
+    body.night-mode {
+      background: linear-gradient(#0f172a, #1e1b4b 80%, #312e81);
+    }
+
+    canvas { 
+        display: block; 
+        position: absolute;
+        bottom: 0;
+        z-index: 1;
+        filter: drop-shadow(0 0 10px rgba(0,0,0,0.1));
+    }
+
+    #ui-container {
+        position: absolute;
+        top: 40px;
+        left: 40px;
+        z-index: 10;
+        display: flex;
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 12px;
+    }
+
+    .btn-row { display: flex; gap: 10px; flex-wrap: wrap; }
+
+    button {
+        padding: 14px 24px;
+        background: rgba(255, 255, 255, 0.4);
+        border: 1px solid rgba(255, 255, 255, 0.6);
+        color: #475569;
+        cursor: pointer;
+        border-radius: 12px;
+        backdrop-filter: blur(8px);
+        transition: all 0.3s ease;
+        font-size: 14px;
+        font-weight: 600;
+        letter-spacing: 0.5px;
+        box-shadow: 0 4px 15px rgba(0,0,0,0.05);
+    }
+
+    .night-mode button {
+        background: rgba(255, 255, 255, 0.1);
+        border: 1px solid rgba(255, 255, 255, 0.2);
+        color: #f1f5f9;
+    }
+
+    #counter-display {
+        opacity: 0;
+        transform: translateX(-20px);
+        transition: all 0.6s ease;
+        color: #1e293b;
+        background: rgba(255, 255, 255, 0.2);
+        padding: 15px 25px;
+        border-radius: 15px;
+        backdrop-filter: blur(5px);
+        display: flex;
+        gap: 20px;
+    }
+
+    .night-mode #counter-display { color: #f1f5f9; }
+    #counter-display.visible { opacity: 1; transform: translateX(0); }
+
+    .time-unit { text-align: center; }
+    .number { font-size: 2rem; display: block; font-weight: 300; line-height: 1; }
+    .label { font-size: 0.6rem; text-transform: uppercase; font-weight: 700; opacity: 0.5; }
+
+    @media (max-width: 600px) {
+        #ui-container { top: 20px; left: 20px; right: 20px; }
+        button { padding: 10px 16px; font-size: 12px; }
+        .number { font-size: 1.4rem; }
+        #counter-display { gap: 10px; padding: 10px 15px; }
+    }
+  </style>
+</head>
+<body>
+
+  <div id="ui-container">
+    <div class="btn-row">
+        <button id="toggleBtn">Our Time Together</button>
+        <button id="nightBtn">Capture the Night</button>
+    </div>
+    <div id="counter-display">
+        <div class="time-unit"><span class="number" id="years">-</span><span class="label">Years</span></div>
+        <div class="time-unit"><span class="number" id="months">-</span><span class="label">Months</span></div>
+        <div class="time-unit"><span class="number" id="days">-</span><span class="label">Days</span></div>
+        <div class="time-unit"><span class="number" id="hours">-</span><span class="label">Hours</span></div>
+        <div class="time-unit"><span class="number" id="minutes">-</span><span class="label">Mins</span></div>
+    </div>
+  </div>
+
+  <canvas id="treeCanvas"></canvas>
+
+  <script>
+    const canvas = document.getElementById("treeCanvas");
+    const ctx = canvas.getContext("2d");
+    const counterDisplay = document.getElementById("counter-display");
+    const toggleBtn = document.getElementById("toggleBtn");
+    const nightBtn = document.getElementById("nightBtn");
+
+    const startDate = new Date("2025-11-06T00:00:00");
+    let isNight = false;
+
+    function updateCounter() {
+        const now = new Date();
+        let diff = now - startDate;
+        const years = Math.floor(diff / (1000 * 60 * 60 * 24 * 365.25));
+        const months = Math.floor((diff % (1000 * 60 * 60 * 24 * 365.25)) / (1000 * 60 * 60 * 24 * 30.44));
+        const days = Math.floor((diff % (1000 * 60 * 60 * 24 * 30.44)) / (1000 * 60 * 60 * 24));
+        const hours = Math.floor((diff % (1000 * 60 * 60 * 24)) / (1000 * 60 * 60));
+        const minutes = Math.floor((diff % (1000 * 60 * 60)) / (1000 * 60));
+
+        document.getElementById("years").innerText = years;
+        document.getElementById("months").innerText = months;
+        document.getElementById("days").innerText = days;
+        document.getElementById("hours").innerText = hours;
+        document.getElementById("minutes").innerText = minutes;
+    }
+
+    toggleBtn.addEventListener('click', () => {
+        counterDisplay.classList.toggle('visible');
+        toggleBtn.innerText = counterDisplay.classList.contains('visible') ? "Hide Time" : "Our Time Together";
+    });
+
+    nightBtn.addEventListener('click', () => {
+        isNight = !isNight;
+        document.body.classList.toggle('night-mode');
+        nightBtn.innerText = isNight ? "Return to Day" : "Capture the Night";
+        if (!isNight) fireflies.forEach(f => f.flee = true);
+    });
+
+    // Supporto per il tocco su mobile
+    const handleSpawn = (e) => {
+        if (!isNight) return;
+        const clientX = e.clientX || (e.touches && e.touches[0].clientX);
+        const clientY = e.clientY || (e.touches && e.touches[0].clientY);
+        if (clientX && clientY) {
+            for(let i=0; i<8; i++) fireflies.push(new Firefly(clientX, clientY));
+        }
+    };
+    window.addEventListener('mousedown', handleSpawn);
+    window.addEventListener('touchstart', (e) => {
+        if (e.target.tagName !== 'BUTTON') handleSpawn(e);
+    });
+
+    setInterval(updateCounter, 1000);
+    updateCounter();
+
+    function resizeCanvas() {
+      canvas.width = window.innerWidth;
+      canvas.height = window.innerHeight;
+    }
+    resizeCanvas();
+    window.addEventListener("resize", resizeCanvas);
+
+    const branches = [];
+    const leaves = [];
+    const fallingLeaves = [];
+    const butterflies = [];
+    const fireflies = [];
+    let windForce = 0;
+    let time = 0;
+
+    const autumnColors = [
+      { main: "#b91c1c", dark: "#7f1d1d" }, 
+      { main: "#ea580c", dark: "#9a3412" }, 
+      { main: "#f59e0b", dark: "#b45309" }, 
+      { main: "#78350f", dark: "#451a03" }
+    ];
+
+    function random(min, max) { return Math.random() * (max - min) + min; }
+
+    class Firefly {
+        constructor(startX, startY) {
+            this.x = startX; this.y = startY;
+            this.flee = false;
+            this.fleeVelX = random(-2, 2);
+            this.fleeVelY = random(-4, -1);
+            const t = random(0, Math.PI * 2);
+            // Scala il cuore in base allo schermo
+            const r = Math.min(canvas.width * 0.02, 8); 
+            const hX = r * (16 * Math.pow(Math.sin(t), 3));
+            const hY = -r * (13 * Math.cos(t) - 5 * Math.cos(2*t) - 2 * Math.cos(3*t) - Math.cos(4*t));
+            this.targetX = (canvas.width / 2) + hX;
+            this.targetY = (canvas.height * 0.45) + hY;
+            this.size = random(1.5, 3.5);
+            this.speed = random(0.015, 0.04);
+            this.angle = random(0, Math.PI * 2);
+            this.isSettled = false; this.opacity = 1;
+        }
+        update() {
+            if (this.flee) {
+                this.x += this.fleeVelX; this.y += this.fleeVelY;
+                this.opacity -= 0.01; return;
+            }
+            if (!this.isSettled) {
+                this.x += (this.targetX - this.x) * this.speed;
+                this.y += (this.targetY - this.y) * this.speed;
+                if (Math.abs(this.x - this.targetX) < 5) this.isSettled = true;
+            } else {
+                this.x += Math.sin(time * 1.5 + this.angle) * 0.3;
+                this.y += Math.cos(time * 1.5 + this.angle) * 0.3;
+            }
+        }
+        draw() {
+            if (this.opacity <= 0) return;
+            const glow = (Math.abs(Math.sin(time * 2 + this.angle)) * 0.7 + 0.3) * this.opacity;
+            ctx.save();
+            ctx.shadowBlur = 15 * glow;
+            ctx.shadowColor = "#fef08a";
+            ctx.fillStyle = `rgba(254, 240, 138, ${glow})`;
+            ctx.beginPath(); ctx.arc(this.x, this.y, this.size, 0, Math.PI * 2); ctx.fill();
+            ctx.restore();
+        }
+    }
+
+    class Butterfly {
+        constructor() { this.reset(); this.x = random(0, canvas.width); }
+        reset() {
+            this.x = -50;
+            this.y = random(canvas.height * 0.1, canvas.height * 0.8);
+            this.size = random(2, 4);
+            this.baseSpeedX = random(0.8, 1.8);
+            this.baseSpeedY = random(-0.4, 0.4);
+            this.color = `hsla(${random(10, 50)}, 90%, 60%, 0.8)`;
+            this.angle = 0;
+        }
+        update() {
+            if (isNight) return;
+            this.x += this.baseSpeedX + Math.sin(time * 5) * 0.5 + (windForce * 0.1);
+            this.y += Math.cos(time * 3 + this.x * 0.01) * 1.2 + this.baseSpeedY;
+            this.angle = Math.sin(time * 3) * 0.2;
+            if (this.x > canvas.width + 50) this.reset();
+        }
+        draw() {
+            if (isNight) return;
+            const flap = Math.abs(Math.sin(time * 12));
+            ctx.save();
+            ctx.translate(this.x, this.y);
+            ctx.rotate(this.angle);
+            ctx.fillStyle = this.color;
+            for (let side of [-1, 1]) {
+                ctx.save();
+                ctx.scale(side * flap, 1);
+                ctx.beginPath();
+                ctx.ellipse(this.size * 1.5, -this.size, this.size * 2, this.size * 2.5, Math.PI/4, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.beginPath();
+                ctx.ellipse(this.size, this.size, this.size * 1.2, this.size * 1.8, -Math.PI/4, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.restore();
+            }
+            ctx.restore();
+        }
+    }
+
+    for(let i=0; i<8; i++) butterflies.push(new Butterfly());
+
+    class Branch {
+      constructor(x, y, length, angle, width, depth) {
+        this.x = x; this.y = y; this.length = length; this.angle = angle;
+        this.width = width; this.depth = depth;
+        this.progress = 0; this.grown = false;
+        this.curve = random(-0.4, 0.4);
+      }
+      grow() {
+        if (this.progress < 1) {
+          this.progress += 0.012;
+        } else if (!this.grown) {
+          this.grown = true;
+          const endX = this.x + Math.cos(this.angle) * (this.length * this.progress);
+          const endY = this.y + Math.sin(this.angle) * (this.length * this.progress);
+          if (this.depth > 0) {
+            const count = Math.random() > 0.6 ? 3 : 2;
+            for (let i = 0; i < count; i++) {
+              branches.push(new Branch(endX, endY, this.length * random(0.75, 0.85), this.angle + random(-0.7, 0.7), this.width * 0.72, this.depth - 1));
+            }
+          } else {
+            for (let i = 0; i < 30; i++) leaves.push(new Leaf(endX + random(-30, 30), endY + random(-30, 30)));
+          }
+        }
+      }
+      draw() {
+        const len = this.length * this.progress;
+        const endX = this.x + Math.cos(this.angle) * len;
+        const endY = this.y + Math.sin(this.angle) * len;
+        ctx.beginPath();
+        ctx.lineWidth = this.width;
+        ctx.lineCap = "round";
+        const grad = ctx.createLinearGradient(this.x, this.y, endX, endY);
+        if(isNight) {
+            grad.addColorStop(0, `rgb(${35 - this.depth}, ${25 - this.depth}, 15)`);
+            grad.addColorStop(1, `rgb(${25 - this.depth}, ${15 - this.depth}, 10)`);
+        } else {
+            grad.addColorStop(0, `rgb(${60 - this.depth}, ${40 - this.depth}, 20)`);
+            grad.addColorStop(1, `rgb(${40 - this.depth}, ${25 - this.depth}, 10)`);
+        }
+        ctx.strokeStyle = grad;
+        ctx.moveTo(this.x, this.y);
+        ctx.quadraticCurveTo((this.x + endX) / 2 + (this.curve * 50), (this.y + endY) / 2 + (this.curve * 30), endX, endY);
+        ctx.stroke();
+      }
+    }
+
+    class Leaf {
+      constructor(x, y) {
+        this.x = x; this.y = y; this.size = 0; this.maxSize = random(8, 14);
+        this.colorSet = autumnColors[Math.floor(Math.random() * autumnColors.length)];
+        this.rotation = random(0, Math.PI * 2);
+        this.falling = false; this.willFall = Math.random() < 0.35;
+        this.swingOffset = random(0, Math.PI * 2);
+        this.opacity = random(0.9, 1); this.onGround = false;
+      }
+      update() {
+        if (this.size < this.maxSize) this.size += 0.25;
+        if (this.willFall && !this.falling && Math.random() < 0.0003) {
+          this.falling = true; fallingLeaves.push(this);
+        }
+        if (this.falling && !this.onGround) {
+          this.x += Math.sin(time * 2.5 + this.swingOffset) * 2 + windForce; 
+          this.y += random(1.5, 3);
+          this.rotation += 0.06;
+          if (this.y >= canvas.height - random(5, 20)) {
+            this.y = canvas.height - random(5, 20); this.onGround = true;
+          }
+        }
+      }
+      draw() {
+        ctx.save();
+        ctx.translate(this.x, this.y);
+        ctx.rotate(this.rotation);
+        ctx.scale(this.size / 6, this.size / 6);
+        ctx.globalAlpha = isNight ? this.opacity * 0.4 : this.opacity;
+        ctx.beginPath(); ctx.moveTo(0, 0);
+        ctx.bezierCurveTo(-2, -3, -5, 0, 0, 5);
+        ctx.bezierCurveTo(5, 0, 2, -3, 0, 0);
+        ctx.fillStyle = isNight ? "#2d1a1a" : this.colorSet.dark; ctx.fill();
+        ctx.beginPath(); ctx.moveTo(0, 0);
+        ctx.bezierCurveTo(0, -1.5, 2, -1.5, 2, 0);
+        ctx.bezierCurveTo(2, 1.5, 0, 3, 0, 5);
+        ctx.fillStyle = isNight ? "#3d2a2a" : this.colorSet.main; ctx.fill();
+        ctx.restore();
+      }
+    }
+
+    function animate() {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      time += 0.01;
+      windForce = Math.sin(time * 0.4) * 2.5 + Math.cos(time * 0.1) * 1.5;
+      branches.forEach(b => { b.grow(); b.draw(); });
+      leaves.forEach(l => { if (!l.falling) { l.update(); l.draw(); } });
+      for (let i = fallingLeaves.length - 1; i >= 0; i--) {
+        const l = fallingLeaves[i]; l.update(); l.draw();
+        if (l.onGround) {
+           l.opacity -= 0.0008;
+           if (l.opacity <= 0) fallingLeaves.splice(i, 1);
+        }
+      }
+      butterflies.forEach(b => { b.update(); b.draw(); });
+      for (let i = fireflies.length - 1; i >= 0; i--) {
+          fireflies[i].update(); fireflies[i].draw();
+          if (fireflies[i].opacity <= 0) fireflies.splice(i, 1);
+      }
+      requestAnimationFrame(animate);
+    }
+
+    const trunkHeight = Math.min(canvas.height * 0.25, 180);
+    branches.push(new Branch(canvas.width / 2, canvas.height, trunkHeight, -Math.PI / 2, 30, 7));
+    animate();
+  </script>
+</body>
+</html>
